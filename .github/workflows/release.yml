@@ -41,7 +41,8 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           mkdir -p dist
-          archive="ray-tracer-${RELEASE_TAG}-linux-x86_64.tar.gz"
+          safe_tag="$(printf '%s' "$RELEASE_TAG" | sed 's/[^A-Za-z0-9._-]/-/g')"
+          archive="ray-tracer-${safe_tag}-linux-x86_64.tar.gz"
           tar -czf "dist/${archive}" -C target/release ray-tracer
           cd dist
           sha256sum "${archive}" > SHA256SUMS-linux.txt
@@ -75,7 +76,8 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          $archive = "ray-tracer-$env:RELEASE_TAG-windows-x86_64.zip"
+          $safeTag = $env:RELEASE_TAG -replace '[^A-Za-z0-9._-]', '-'
+          $archive = "ray-tracer-$safeTag-windows-x86_64.zip"
           Compress-Archive -Path target/release/ray-tracer.exe -DestinationPath "dist/$archive" -Force
           $hash = (Get-FileHash "dist/$archive" -Algorithm SHA256).Hash.ToLower()
           "$hash  $archive" | Set-Content -Path dist/SHA256SUMS-windows.txt -NoNewline
