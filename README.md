@@ -15,6 +15,10 @@ CLI: `ray-tracer [output.ppm] [width] [samples] [lights|balls]`. Defaults are `i
 
 The `Texture::load_ppm` helper accepts ASCII P3 PPM image maps. PPM was chosen to keep the port dependency-free; the original Java version used built-in JPEG/PNG support.
 
+## GitHub Actions release
+
+The `Build and publish release` workflow runs tests, builds the optimized Linux executable, and publishes a GitHub Release with a tarball and SHA-256 checksum. Run it with **Actions → Build and publish release → Run workflow**, leaving the tag as `v1.0`, or push a `v*` tag.
+
 ## Library
 
 The public API is exported from `ray_tracer`: `Vec3`/`Point`/`Color`, `Ray`, `Interval`, `Aabb`, `Hittable`, geometry and material types, `Texture`, `Camera`, `Image`, `RenderConfig`, `render`, `lights_scene`, and `balls_scene`.
