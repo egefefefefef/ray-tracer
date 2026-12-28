@@ -1,9 +1,11 @@
 use eframe::egui;
+use image::{ ImageFormat, RgbImage };
 use ray_tracer::{
     render,
     Camera,
     Color,
     HittableList,
+    Image,
     Material,
     Point,
     Quad,
@@ -60,6 +62,8 @@ struct SceneEditor {
     samples: usize,
     depth: u32,
     preview: Option<egui::TextureHandle>,
+    rendered_image: Option<Image>,
+    output_path: String,
     status: String,
 }
 
@@ -76,6 +80,8 @@ impl Default for SceneEditor {
             samples: 6,
             depth: 8,
             preview: None,
+            rendered_image: None,
+            output_path: "render".to_owned(),
             status: "Измените сцену и нажмите «Рендер превью».".to_owned(),
         }
     }
@@ -145,8 +151,9 @@ impl SceneEditor {
             &world,
             Color::new(0.04, 0.06, 0.1)
         );
+        self.rendered_image = Some(image.clone());
         let mut rgb = Vec::with_capacity(self.width * self.height * 3);
-        for color in image.pixels {
+        for color in &image.pixels {
             rgb.extend_from_slice(&color.to_rgb8());
         }
         let color_image = egui::ColorImage::from_rgb([self.width, self.height], &rgb);
@@ -155,6 +162,35 @@ impl SceneEditor {
         );
         self.status =
             format!("Превью обновлено: {} × {}, {} сэмплов/пиксель", self.width, self.height, self.samples);
+    }
+
+    fn save_rendered(&mut self, extension: &str) {
+        let format = if extension == "png" { ImageFormat::Png } else { ImageFormat::Jpeg };
+        let Some(image) = &self.rendered_image else {
+            self.status = "Сначала отрендерьте превью.".to_owned();
+            return;
+        };
+        let mut path = std::path::PathBuf::from(self.output_path.trim());
+        if path.as_os_str().is_empty() {
+            path = std::path::PathBuf::from("render");
+        }
+        path.set_extension(extension);
+        let mut rgb = Vec::with_capacity(image.width * image.height * 3);
+        for color in &image.pixels {
+            rgb.extend_from_slice(&color.to_rgb8());
+        }
+        let Some(buffer) = RgbImage::from_raw(image.width as u32, image.height as u32, rgb) else {
+            self.status = "Не удалось преобразовать изображение.".to_owned();
+            return;
+        };
+        match buffer.save_with_format(&path, format) {
+            Ok(()) => {
+                self.status = format!("Сохранено: {}", path.display());
+            }
+            Err(error) => {
+                self.status = format!("Ошибка сохранения: {error}");
+            }
+        }
     }
 
     fn draw_controls(&mut self, ui: &mut egui::Ui) -> bool {
@@ -275,6 +311,7 @@ impl eframe::App for SceneEditor {
                 });
             render_now
         };
+        let mut save_extension = None;
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.heading("Просмотр сцены");
             ui.separator();
@@ -288,10 +325,24 @@ impl eframe::App for SceneEditor {
                     ui.label("Настройте сцену слева и запустите рендер превью.");
                 });
             }
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.label("Файл (папка запуска)");
+                ui.text_edit_singleline(&mut self.output_path);
+                if ui.button("Сохранить PNG").clicked() {
+                    save_extension = Some("png");
+                }
+                if ui.button("Сохранить JPEG").clicked() {
+                    save_extension = Some("jpg");
+                }
+            });
             ui.label(&self.status);
         });
         if should_render {
             self.render_preview(ctx);
+        }
+        if let Some(extension) = save_extension {
+            self.save_rendered(extension);
         }
     }
 }
