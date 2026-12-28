@@ -2,6 +2,9 @@ use ray_tracer::{ balls_scene, lights_scene, render, RenderConfig };
 use std::env;
 use std::process::ExitCode;
 
+#[cfg(feature = "editor")]
+mod editor;
+
 fn run() -> Result<(), String> {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.iter().any(|a| (a == "-h" || a == "--help")) {
@@ -48,6 +51,23 @@ fn parse_arg<T: std::str::FromStr>(
 }
 
 fn main() -> ExitCode {
+    if env::args().nth(1).as_deref() == Some("--editor") {
+        #[cfg(feature = "editor")]
+        {
+            return match editor::run_editor() {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("Editor failed: {error}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
+        #[cfg(not(feature = "editor"))]
+        {
+            eprintln!("The scene editor is disabled. Rebuild with --features editor.");
+            return ExitCode::FAILURE;
+        }
+    }
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
