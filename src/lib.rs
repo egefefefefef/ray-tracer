@@ -315,7 +315,7 @@ pub enum Texture {
     Image {
         width: usize,
         height: usize,
-        pixels: Vec<Color>,
+        pixels: Arc<Vec<Color>>,
     },
 }
 impl Texture {
@@ -355,7 +355,7 @@ impl Texture {
             let c = |s: &str| s.parse::<f64>().unwrap_or(0.0) / m;
             pixels.push(Color::new(c(rgb[0]), c(rgb[1]), c(rgb[2])));
         }
-        Ok(Self::Image { width: w, height: h, pixels })
+        Ok(Self::Image { width: w, height: h, pixels: Arc::new(pixels) })
     }
     pub fn value(&self, u: f64, v: f64, p: Point) -> Color {
         match self {
@@ -709,6 +709,84 @@ impl Hittable for Quad {
             return None;
         }
         Some(HitRecord::new(ray, root, p, self.normal, a, b, self.material.clone()))
+    }
+    fn bounding_box(&self) -> Option<Aabb> {
+        Some(self.bbox)
+    }
+}
+
+/// Textured triangle primitive used by imported Wavefront OBJ meshes.
+#[derive(Clone, Debug)]
+pub struct Triangle {
+    pub points: [Point; 3],
+    pub uvs: [(f64, f64); 3],
+    pub material: Material,
+    bbox: Aabb,
+}
+impl Triangle {
+    pub fn new(points: [Point; 3], uvs: [(f64, f64); 3], material: Material) -> Self {
+        let min = Point::new(
+            points
+                .iter()
+                .map(|p| p.x)
+                .fold(f64::INFINITY, f64::min),
+            points
+                .iter()
+                .map(|p| p.y)
+                .fold(f64::INFINITY, f64::min),
+            points
+                .iter()
+                .map(|p| p.z)
+                .fold(f64::INFINITY, f64::min)
+        );
+        let max = Point::new(
+            points
+                .iter()
+                .map(|p| p.x)
+                .fold(f64::NEG_INFINITY, f64::max),
+            points
+                .iter()
+                .map(|p| p.y)
+                .fold(f64::NEG_INFINITY, f64::max),
+            points
+                .iter()
+                .map(|p| p.z)
+                .fold(f64::NEG_INFINITY, f64::max)
+        );
+        Self { points, uvs, material, bbox: Aabb::new(min, max) }
+    }
+}
+impl Hittable for Triangle {
+    fn hit(&self, ray: Ray, t: Interval) -> Option<HitRecord> {
+        let edge1 = self.points[1] - self.points[0];
+        let edge2 = self.points[2] - self.points[0];
+        let h = ray.direction.cross(edge2);
+        let determinant = edge1.dot(h);
+        if determinant.abs() < 1e-10 {
+            return None;
+        }
+        let inverse = 1.0 / determinant;
+        let from_vertex = ray.origin - self.points[0];
+        let beta = inverse * from_vertex.dot(h);
+        if !(0.0..=1.0).contains(&beta) {
+            return None;
+        }
+        let q = from_vertex.cross(edge1);
+        let gamma = inverse * ray.direction.dot(q);
+        if gamma < 0.0 || beta + gamma > 1.0 {
+            return None;
+        }
+        let root = inverse * edge2.dot(q);
+        if !t.surrounds(root) {
+            return None;
+        }
+        let alpha = 1.0 - beta - gamma;
+        let uv = (
+            self.uvs[0].0 * alpha + self.uvs[1].0 * beta + self.uvs[2].0 * gamma,
+            self.uvs[0].1 * alpha + self.uvs[1].1 * beta + self.uvs[2].1 * gamma,
+        );
+        let normal = edge1.cross(edge2).unit();
+        Some(HitRecord::new(ray, root, ray.at(root), normal, uv.0, uv.1, self.material.clone()))
     }
     fn bounding_box(&self) -> Option<Aabb> {
         Some(self.bbox)
@@ -1106,6 +1184,23 @@ mod tests {
         assert!((h.u-0.5).abs()<1e-12);
         assert!((h.v-0.5).abs()<1e-12);
     }
+    #[test]
+    fn triangle_intersection_interpolates_uvs() {
+        let triangle = Triangle::new(
+            [Point::new(-1.0, -1.0, -2.0), Point::new(1.0, -1.0, -2.0), Point::new(0.0, 1.0, -2.0)],
+            [
+                (0.0, 0.0),
+                (1.0, 0.0),
+                (0.5, 1.0),
+            ],
+            Material::lambertian(Color::ONE)
+        );
+        let ray = Ray::new(Point::ZERO, Vec3::new(0.0, 0.0, -1.0));
+        let hit = triangle.hit(ray, Interval::new(0.001, 10.0)).unwrap();
+        assert!((hit.u - 0.5).abs() < 1e-12);
+        assert!((hit.v - 0.5).abs() < 1e-12);
+    }
+
     #[test]
     fn ppm_round_trip_header_and_pixel_order() {
         let im = Image {

@@ -14,7 +14,7 @@ cargo run --release -- --editor
 
 CLI: `ray-tracer [output.ppm] [width] [samples] [lights|balls]`. Defaults are `image.ppm`, 400 pixels wide, 30 samples per pixel, and the `lights` scene. The output is ASCII PPM (P3), which can be opened or converted by common image viewers. `--help` prints usage.
 
-Launch the interactive desktop editor and preview with `cargo run --release -- --editor`. It lets you add, select, edit, recolor, and remove spheres; change materials and camera position/FOV; tune preview resolution, samples, and bounce depth; then render a preview inside the editor. Enter a base filename under the preview and use **Save PNG** or **Save JPEG**; files are written to the process working directory. The GUI is built with `egui`, Rust’s immediate-mode GUI library.
+Launch the interactive desktop editor with `cargo run --release -- --editor`. The viewport updates geometry immediately as you edit it and supports drag-to-orbit camera navigation; it does not path-trace on every change. Add/edit/remove spheres or import triangulated Wavefront `.obj` models, adjust model position and scale, set materials, and load PNG/JPEG/P3-PPM textures from disk. Use **Final path-trace render** only when you want a high-quality image, then save it as PNG or JPEG. Output is written to the process working directory. The GUI uses `egui`, Rust’s immediate-mode GUI library.
 
 The `Texture::load_ppm` helper accepts ASCII P3 PPM image maps. PPM was chosen to keep the port dependency-free; the original Java version used built-in JPEG/PNG support.
 
