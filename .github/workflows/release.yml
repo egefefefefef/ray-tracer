@@ -11,13 +11,16 @@ on:
   push:
     tags:
       - 'v*'
+  pull_request:
+    branches:
+      - master
 
 permissions:
   contents: write
 
 jobs:
-  build:
-    name: Test and build Linux release
+  build-linux:
+    name: Test and build Linux x86_64 release
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -38,29 +41,74 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           mkdir -p dist
-          tar -czf "dist/ray-tracer-${RELEASE_TAG}-linux-x86_64.tar.gz" \
-            -C target/release ray-tracer
+          safe_tag="$(printf '%s' "$RELEASE_TAG" | sed 's/[^A-Za-z0-9._-]/-/g')"
+          archive="ray-tracer-${safe_tag}-linux-x86_64.tar.gz"
+          tar -czf "dist/${archive}" -C target/release ray-tracer
           cd dist
-          sha256sum ./*.tar.gz > SHA256SUMS
+          sha256sum "${archive}" > SHA256SUMS-linux.txt
 
-      - name: Upload release assets
+      - name: Upload Linux release assets
         uses: actions/upload-artifact@v4
         with:
           name: linux-release-assets
           path: dist/*
           if-no-files-found: error
 
+  build-windows:
+    name: Test and build Windows x86_64 release
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run tests
+        run: cargo test --release
+
+      - name: Build release binary
+        run: cargo build --release --bin ray-tracer
+
+      - name: Package release assets
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $safeTag = $env:RELEASE_TAG -replace '[^A-Za-z0-9._-]', '-'
+          $archive = "ray-tracer-$safeTag-windows-x86_64.zip"
+          Compress-Archive -Path target/release/ray-tracer.exe -DestinationPath "dist/$archive" -Force
+          $hash = (Get-FileHash "dist/$archive" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $archive" | Set-Content -Path dist/SHA256SUMS-windows.txt -NoNewline
+
+      - name: Upload Windows release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-assets
+          path: dist/*
+          if-no-files-found: error
+
   publish:
     name: Publish GitHub release
-    needs: build
+    needs: [build-linux, build-windows]
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - name: Download release assets
+      - name: Download Linux release assets
         uses: actions/download-artifact@v4
         with:
           name: linux-release-assets
-          path: dist
+          path: dist/linux
+
+      - name: Download Windows release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-release-assets
+          path: dist/windows
+
+      - name: Combine SHA-256 checksums
+        run: cat dist/linux/SHA256SUMS-linux.txt dist/windows/SHA256SUMS-windows.txt > dist/SHA256SUMS
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -69,8 +117,10 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: ${{ inputs.tag || github.ref_name }}
           generate_release_notes: true
+          overwrite_files: true
           files: |
-            dist/*.tar.gz
+            dist/linux/*.tar.gz
+            dist/windows/*.zip
             dist/SHA256SUMS
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

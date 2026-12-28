@@ -17,7 +17,7 @@ The `Texture::load_ppm` helper accepts ASCII P3 PPM image maps. PPM was chosen t
 
 ## GitHub Actions release
 
-The `Build and publish release` workflow runs tests, builds the optimized Linux executable, and publishes a GitHub Release with a tarball and SHA-256 checksum. Run it with **Actions → Build and publish release → Run workflow**, leaving the tag as `v1.0`, or push a `v*` tag.
+The `Build and publish release` workflow runs tests on Linux and Windows, builds optimized x86_64 executables, and publishes a GitHub Release with a Linux tarball, a Windows ZIP, and SHA-256 checksums. Run it with **Actions → Build and publish release → Run workflow**, entering a tag such as `v1.0`, or push a `v*` tag.
 
 ## Library
 
