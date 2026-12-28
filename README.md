@@ -1,17 +1,20 @@
 # Rust ray tracer
 
-Dependency-free Rust port of the original ray tracer. It includes vector and color math, rays, intervals, AABBs/BVH acceleration, spheres (including moving spheres), planes and quads, Lambertian/metal/dielectric/emissive materials, solid/checker/gradient/Perlin/marble/image textures, depth-of-field and motion-blur cameras, two demo scenes, a PPM writer, and unit tests.
+Rust port of the original ray tracer. The renderer and library use only the standard library; the default desktop editor uses `eframe`/`egui`. It includes vector and color math, rays, intervals, AABBs/BVH acceleration, spheres (including moving spheres), planes and quads, Lambertian/metal/dielectric/emissive materials, solid/checker/gradient/Perlin/marble/image textures, depth-of-field and motion-blur cameras, two demo scenes, a PPM writer, and unit tests.
 
 ## Build and test
 
-Requires Rust 1.70 or newer.
+Requires Rust 1.81 or newer.
 
 ```sh
 cargo test
 cargo run --release -- image.ppm 400 30 lights
+cargo run --release -- --editor
 ```
 
 CLI: `ray-tracer [output.ppm] [width] [samples] [lights|balls]`. Defaults are `image.ppm`, 400 pixels wide, 30 samples per pixel, and the `lights` scene. The output is ASCII PPM (P3), which can be opened or converted by common image viewers. `--help` prints usage.
+
+Launch the interactive desktop editor and preview with `cargo run --release -- --editor`. It lets you add, select, edit, recolor, and remove spheres; change materials and camera position/FOV; tune preview resolution, samples, and bounce depth; then render a preview inside the editor. Enter a base filename under the preview and use **Save PNG** or **Save JPEG**; files are written to the process working directory. The GUI is built with `egui`, Rust’s immediate-mode GUI library.
 
 The `Texture::load_ppm` helper accepts ASCII P3 PPM image maps. PPM was chosen to keep the port dependency-free; the original Java version used built-in JPEG/PNG support.
 
